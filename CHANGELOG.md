@@ -1,3 +1,7 @@
+## Unreleased
+
+- the **data** tab's table lists every PR opened, closed or merged in the period, not only the closed and merged
+
 ## v0.9.0 (2026-10-15)
 
 - a PR's detail shows how many open PRs change the same files, resources, properties or service; click to see them

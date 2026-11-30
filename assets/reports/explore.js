@@ -1477,7 +1477,7 @@ function renderAreas(view) {
   bindTableSorts(view); bindRowClicks(view);
 }
 
-// ---- the data tab: one month's closed and merged PRs, in the columns of the monthly sheet ----
+// ---- the data tab: one month's PRs — everything opened, closed or merged in it — in the columns of the monthly sheet ----
 // dates as the viewer's own clock has them, as a spreadsheet does: a PR opened late on the 29th here is the 29th, not utc's 30th
 const localDate = u => { if (!u) return ''; const d = new Date(u * 1000), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
 // the month picked (mo=yyyy-mm), last month by default
@@ -1498,8 +1498,8 @@ function dataRange() {
   const [y, m] = dataMonth().split('-').map(Number);
   return { from: at(y, m - 1), to: at(y, m), label: new Date(y, m - 1, 1).toLocaleString('en', { month: 'long', year: 'numeric' }), slug: dataMonth() };
 }
-// the matching PRs closed or merged in the period, oldest number first
-const monthRows = () => { const { from, to } = dataRange(); return M.filter(p => p.x && p.x >= from && p.x < to).sort((a, b) => a.n - b.n); };
+// the matching PRs opened, closed or merged in the period, oldest number first
+const monthRows = () => { const { from, to } = dataRange(), within = t => t >= from && t < to; return M.filter(p => within(p.c) || (p.x && within(p.x))).sort((a, b) => a.n - b.n); };
 // one name per review, in order, as the sheet lists them: the timeline's reviews, the author's own and bots' left out (the build's own test)
 const isBot = w => { const l = (w || '').toLowerCase(); return !l || l.endsWith('[bot]') || l.endsWith('-bot') || l.startsWith('copilot') || ['hashibot', 'github-actions', 'dependabot'].includes(l); };
 const reviewsBy = p => p.ev.filter(e => e.k === 'review' && e.w !== p.a && !isBot(e.w)).map(e => e.w);
@@ -1528,7 +1528,7 @@ function renderData(view) {
   const { from, to } = range;
   const inMonth = t => t >= from && t < to, end = Math.min(to, NOW);
   const opened = M.filter(p => inMonth(p.c)), stillOpen = opened.filter(p => p.s === 'open').length;
-  const mergedPRs = rows.filter(p => p.s === 'merged'), closedPRs = rows.length - mergedPRs.length;
+  const done = rows.filter(p => p.x && inMonth(p.x)), mergedPRs = done.filter(p => p.s === 'merged'), closedPRs = done.length - mergedPRs.length;
   const reviews = M.flatMap(p => p.ev.filter(e => e.k === 'review' && inMonth(e.t) && e.w !== p.a && !isBot(e.w)).map(e => ({ n: p.n, w: e.w })));
   const reviewedPRs = new Set(reviews.map(r => r.n)).size, maintReviews = reviews.filter(r => MAINT.has(r.w.toLowerCase())).length;
   const openAt = t => M.filter(p => p.c < t && (!p.x || p.x >= t)).length, startOpen = openAt(from), endOpen = openAt(end), moved = endOpen - startOpen;
@@ -1536,12 +1536,12 @@ function renderData(view) {
   view.innerHTML = `<div class="tiles">
     ${tile(fmtNum(opened.length), `opened in ${range.label}`, `${fmtNum(stillOpen)} still open`)}
     ${tile(fmtNum(mergedPRs.length), 'merged', `median ${fmtDays(median(mergedPRs.map(p => (p.m - p.c) / DAY)))} from opened`, 'ok')}
-    ${tile(fmtNum(closedPRs), 'closed without merging', `of ${fmtNum(rows.length)} closed or merged, the table below`)}
+    ${tile(fmtNum(closedPRs), 'closed without merging', `of ${fmtNum(done.length)} closed or merged`)}
     ${tile(fmtNum(reviews.length), 'reviews', `on ${fmtNum(reviewedPRs)} PRs · ${fmtNum(maintReviews)} by maintainers`)}
     ${tile(`${moved > 0 ? '+' : ''}${fmtNum(moved)}`, 'open backlog', `${fmtNum(startOpen)} at the start → ${fmtNum(endOpen)} ${to > NOW ? 'now' : 'at the end'}`, moved > 0 ? 'bad' : moved < 0 ? 'ok' : '')}
     </div>
     <div class="panel wide table"><table><thead><tr>${cols.map(c => `<th class="${c.cls}" data-sort="${c.k}" draggable="true" title="${esc(c.d)}">${esc(c.l)}<span class="rm" title="remove the column">×</span></th>`).join('')}</tr></thead><tbody>
-    ${rows.map(p => `<tr class="pr" data-n="${p.n}">${cols.map(c => `<td class="${c.cls}">${c.f(p)}</td>`).join('')}</tr>${S.open_n === String(p.n) ? `<tr class="detail"><td colspan="${cols.length}">${detail(p)}</td></tr>` : ''}`).join('') || `<tr><td colspan="${cols.length}" class="empty">nothing closed or merged in ${range.label} among the matching PRs</td></tr>`}
+    ${rows.map(p => `<tr class="pr" data-n="${p.n}">${cols.map(c => `<td class="${c.cls}">${c.f(p)}</td>`).join('')}</tr>${S.open_n === String(p.n) ? `<tr class="detail"><td colspan="${cols.length}">${detail(p)}</td></tr>` : ''}`).join('') || `<tr><td colspan="${cols.length}" class="empty">nothing opened, closed or merged in ${range.label} among the matching PRs</td></tr>`}
     </tbody></table></div>`;
   bindRowClicks(view);
   bindColumnPicker(cols);
