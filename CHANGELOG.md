@@ -1,4 +1,4 @@
-## Unreleased
+## v0.9.1 (2026-11-30)
 
 - the **data** tab's table lists every PR opened, closed or merged in the period, not only the closed and merged
 
