@@ -26,7 +26,7 @@ import (
 	"github.com/katbyte/go-kt/version"
 	"github.com/katbyte/prawn/assets"
 	"github.com/katbyte/prawn/cli"
-	"github.com/katbyte/prawn/cli/close"
+	closecmd "github.com/katbyte/prawn/cli/close"
 	"github.com/katbyte/prawn/lib/explore"
 	"github.com/katbyte/prawn/lib/pr"
 )
@@ -229,7 +229,7 @@ func build(f *cli.FlagData, sync int) error {
 		cout.Printf("running the close checks for the checks tab...\n")
 		o := cli.FlagsReport{WithAI: f.Cmd.Report.WithAI, Limit: f.Cmd.Report.Limit}
 		// a check that fails costs the checks tab, not the page: the rest of it is built and served either way
-		sections, serr := close.NewFlags(f).ReportSections(d, o, now)
+		sections, serr := closecmd.NewFlags(f).ReportSections(d, o, now)
 		if serr != nil {
 			cout.Printf("  <fg=208>the checks failed, so the checks tab is empty: %v</>\n", serr)
 			data.ChecksNote = "the checks failed when this page was built: " + serr.Error()

@@ -26,10 +26,10 @@ TOOLS_ENV=GOFLAGS=
 # yamllint is python installed into a repo-local venv. all rebuild when this makefile changes.
 # github release downloads occasionally 5xx; retry rather than fail the run on the first hiccup
 CURL=curl -sSfL --retry 5 --retry-delay 2 --retry-all-errors
-SHELLCHECK_VERSION=v0.11.0
-TYPOS_VERSION=v1.50.1
+SHELLCHECK_VERSION=v0.12.0
+TYPOS_VERSION=v1.53.0
 YAMLLINT_VERSION=1.38.0
-ZIZMOR_VERSION=v1.30.1
+ZIZMOR_VERSION=v1.33.1
 SHELLCHECK=$(TOOLS_BIN)/shellcheck
 TYPOS=$(TOOLS_BIN)/typos
 YAMLLINT=$(TOOLS_BIN)/yamllint
