@@ -1,3 +1,7 @@
+## Unreleased
+
+- **The licence is now AGPL-3.0.** Anyone who runs a changed copy for others over a network must share their changes.
+
 ## v0.9.1 (2026-11-30)
 
 - the **data** tab's table lists every PR opened, closed or merged in the period, not only the closed and merged
