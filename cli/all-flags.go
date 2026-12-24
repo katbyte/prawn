@@ -98,6 +98,24 @@ type FlagsCommands struct {
 	ViewFrom      string       `mapstructure:"view-from"` // also PRAWN_VIEW_FROM: the period the explore page opens on
 	Report        FlagsReport  `mapstructure:",squash"`
 	Explore       FlagsExplore `mapstructure:",squash"`
+	MCP           FlagsMCP     `mapstructure:",squash"`
+}
+
+// FlagsMCP configures prawn mcp served over HTTP, where people sign in with GitHub. Each is also a PRAWN_MCP_ env var, the server's
+// settings living with the rest of its env.
+type FlagsMCP struct {
+	Listen       string `mapstructure:"listen"`               // "" serves stdio; an address serves HTTP
+	URL          string `mapstructure:"url"`                  // the address clients reach it at, https://prawn-mcp.example.com
+	ClientID     string `mapstructure:"github-client-id"`     // the GitHub OAuth app people sign in through
+	ClientSecret string `mapstructure:"github-client-secret"` // and its secret
+	Secret       string `mapstructure:"secret"`               // what prawn signs its tokens with, so they outlive a restart
+
+	// which tools a session gets: all of them unless told, the verdict tools only with EnableWrite, and with Ask each of those waits for a yes
+	Toolsets    []string `mapstructure:"toolsets"`
+	AllowTools  []string `mapstructure:"allow-tools"`
+	DenyTools   []string `mapstructure:"deny-tools"`
+	EnableWrite bool     `mapstructure:"enable-write"`
+	Ask         bool     `mapstructure:"ask"`
 }
 
 // FlagsExplore configures prawn explore. WithAI and Limit are the report's
@@ -223,6 +241,15 @@ func ConfigureFlags(root *cobra.Command) error {
 	// who may refresh a served page is the server's setting, kept with the rest of its env
 	if err := viper.BindEnv("admins", "PRAWN_ADMINS"); err != nil {
 		return fmt.Errorf("error binding 'admins' to env: %w", err)
+	}
+	// prawn mcp's settings likewise, the secrets above all: they belong in the env, never on a command line
+	for flag, env := range map[string]string{ //nolint:gosec // the names of env vars, not credentials
+		"listen": "PRAWN_MCP_LISTEN", "url": "PRAWN_MCP_URL", "github-client-id": "PRAWN_MCP_GITHUB_CLIENT_ID", "github-client-secret": "PRAWN_MCP_GITHUB_CLIENT_SECRET", "secret": "PRAWN_MCP_SECRET",
+		"toolsets": "PRAWN_MCP_TOOLSETS", "allow-tools": "PRAWN_MCP_ALLOW_TOOLS", "deny-tools": "PRAWN_MCP_DENY_TOOLS", "enable-write": "PRAWN_MCP_ENABLE_WRITE", "ask": "PRAWN_MCP_ASK",
+	} {
+		if err := viper.BindEnv(flag, env); err != nil {
+			return fmt.Errorf("error binding '%s' to env: %w", flag, err)
+		}
 	}
 
 	viper.SetConfigName(".prawn")

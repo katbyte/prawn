@@ -79,6 +79,11 @@ linters:
       - path: 'cli/all-flags\.go|cli/(koi|close|milestone|label)/all-cmds\.go'
         linters:
           - goconst
+      # tool names likewise repeat across a tool, its toolset and the instructions that name it
+      - path: 'cli/mcp/'
+        linters:
+          - goconst
+        text: 'string `(server_info|pr_\w+|audit_\w+|verdict_\w+)`'
       # the package is named for its command (koi close); nothing in it calls the builtin
       - path: 'cli/close/'
         linters:

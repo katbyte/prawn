@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Action kinds and statuses. Unlike koi there is no propose/approve pipeline —
@@ -117,6 +118,45 @@ func (d *DB) GetVerdict(number int, pass string) (*Verdict, error) {
 		return nil, fmt.Errorf("reading verdict for #%d/%s: %w", number, pass, err)
 	}
 	return &v, nil
+}
+
+// VerdictRow is a verdict with when it was given.
+type VerdictRow struct {
+	Verdict
+	Created time.Time
+}
+
+// ListVerdicts is every verdict, the most recent first.
+func (d *DB) ListVerdicts() ([]VerdictRow, error) {
+	rows, err := d.Query("SELECT pr_number, pass, prompt_hash, model, verdict, confidence, created_at FROM ai_verdicts ORDER BY created_at DESC, pr_number, pass")
+	if err != nil {
+		return nil, fmt.Errorf("querying verdicts: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []VerdictRow
+	for rows.Next() {
+		var v VerdictRow
+		var created string
+		if err := rows.Scan(&v.PRNumber, &v.Pass, &v.PromptHash, &v.Model, &v.Verdict.Verdict, &v.Confidence, &created); err != nil {
+			return nil, fmt.Errorf("scanning verdict: %w", err)
+		}
+		v.Created = fromDBTime(created)
+		out = append(out, v)
+	}
+
+	return out, rows.Err()
+}
+
+// DeleteVerdict removes the verdict on a PR and pass, and says whether there was one.
+func (d *DB) DeleteVerdict(number int, pass string) (bool, error) {
+	res, err := d.Exec("DELETE FROM ai_verdicts WHERE pr_number = ? AND pass = ?", number, pass)
+	if err != nil {
+		return false, fmt.Errorf("deleting verdict for #%d/%s: %w", number, pass, err)
+	}
+	n, err := res.RowsAffected()
+
+	return n > 0, err
 }
 
 // SaveVerdict upserts a verdict row.

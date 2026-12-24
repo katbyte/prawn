@@ -10,6 +10,7 @@ import (
 	closecmd "github.com/katbyte/prawn/cli/close"
 	"github.com/katbyte/prawn/cli/explore"
 	"github.com/katbyte/prawn/cli/label"
+	"github.com/katbyte/prawn/cli/mcp"
 )
 
 func main() {
@@ -23,7 +24,7 @@ func main() {
 		clog.Log.Error(c.Sprintf("<red>prawn: building cmd</> %v", err))
 		os.Exit(1)
 	}
-	cmd.AddCommand(closecmd.Command(), label.Command(), explore.Command())
+	cmd.AddCommand(closecmd.Command(), label.Command(), explore.Command(), mcp.Command())
 
 	if err := cmd.Execute(); err != nil {
 		clog.Log.Error(c.Sprintf("<red>prawn:</> %v", err))

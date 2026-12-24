@@ -3,6 +3,12 @@
 - **The licence is now AGPL-3.0.** Anyone who runs a changed copy for others over a network must share their changes.
 - **Built with Go 1.27.5, which closes a hole that let a forged certificate pass as real.**
 - the header and filter bar stay at the top while the page scrolls
+- the checks tab shows the duplicate, stale and most resolved candidates without a provider checkout
+- `prawn mcp`: ask an AI about the PRs, checks and stats, and have it review, merge, close, label or nudge one
+- **Audits of the queue over MCP:** unanswered, approved and not merged, failing ci, conflicts, missing labels, duplicated work, stale drafts and close candidates
+- `prawn mcp --listen` serves it to the maintainers group, who sign in with GitHub
+- **Verdicts are written only with `--enable-write`**, and `--ask` has each wait for a yes
+- `prawn mcp tools`, `info` and `call` list the tools, check the settings and run one from a shell
 
 ## v0.9.1 (2026-11-30)
 

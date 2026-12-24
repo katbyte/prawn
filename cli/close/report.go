@@ -392,6 +392,12 @@ func (f *Flags) deprecatedReportSection(d *db.DB, o cli.FlagsReport, now time.Ti
 			"gone and the successor to use.",
 		Command: "prawn close deprecated [resource|property] --src-dir <checkout> --apply / --apply-with-ai / --apply-with-ai-auto",
 	}
+	// without a provider checkout there is nothing to say what is deprecated: the section stays empty and says so, and the other checks run
+	if f.Cmd.SrcDir == "" {
+		s.Note = "needs a provider checkout (--src-dir or PRAWN_SRC_DIR) to know what is deprecated"
+		return s, nil
+	}
+
 	col, err := f.collectDeprecated(d, "")
 	if err != nil {
 		return s, err

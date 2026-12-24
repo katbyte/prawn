@@ -27,6 +27,7 @@ import (
 	"github.com/katbyte/prawn/assets"
 	"github.com/katbyte/prawn/cli"
 	closecmd "github.com/katbyte/prawn/cli/close"
+	"github.com/katbyte/prawn/lib/db"
 	"github.com/katbyte/prawn/lib/explore"
 	"github.com/katbyte/prawn/lib/pr"
 )
@@ -130,33 +131,89 @@ func build(f *cli.FlagData, sync int) error {
 	now := time.Now().UTC()
 	cout.Printf("building the explore page of %s since <yellow>%s</>...\n", f.RepoTag(), since.Format("2006-01-02"))
 
+	// the page goes up without the checkout rather than not at all: its markers and checks tab need it, nothing
+	// else. The build a server starts with does not clone (minutes, before anyone can open the page); the
+	// sync that follows it does
+	srcDir := f.Cmd.SrcDir
+	if _, err := os.Stat(filepath.Join(srcDir, ".git")); srcDir != "" && err != nil && sync == syncNever {
+		cout.Printf("  <gray>no provider checkout at %s yet: the sync after this clones it</>\n", srcDir)
+		srcDir = ""
+	} else if err := f.EnsureSrcDir(); err != nil {
+		cout.Printf("  <fg=208>provider checkout skipped: %v</>\n", err)
+		srcDir = ""
+	}
+
+	checks := f.Cmd.Explore.Checks
+	data, err := Gather(f, d, since, now, srcDir, checks)
+	if err != nil {
+		return err
+	}
+	data.ViewFrom = viewFrom(f.Cmd.ViewFrom, since, now)
+	data.NoSync = f.NoAutoFetch
+	switch {
+	case !checks:
+		data.ChecksNote = "the checks were not run (--checks=false)"
+	case srcDir == "" && f.Cmd.SrcDir != "" && !strings.HasPrefix(data.ChecksNote, "the checks failed"):
+		data.ChecksNote = "the provider checkout is not ready yet: the deprecated check and resolved's landed class run on the next build once it is"
+	}
+	if srcDir != "" {
+		if data.Releases, err = releases(srcDir, since); err != nil {
+			cout.Printf("  <fg=208>release markers skipped: %v</>\n", err)
+		} else {
+			cout.Printf("  <yellow>%d</><gray> release tags since %s for the markers</>\n", len(data.Releases), data.Since)
+		}
+	}
+
+	out := f.Cmd.Explore.Out
+	if err := os.MkdirAll(filepath.Dir(out), 0o750); err != nil {
+		return fmt.Errorf("creating %s: %w", filepath.Dir(out), err)
+	}
+	if err := write(out, data); err != nil {
+		return err
+	}
+	st, _ := os.Stat(out)
+	size := ""
+	if st != nil {
+		size = fmt.Sprintf(" (%.1f MB)", float64(st.Size())/(1<<20))
+	}
+	cout.Printf("\nwrote <cyan>%s</>%s — <yellow>%d</> PRs since %s\n", out, size, len(data.PRs), data.Since)
+	if abs, aerr := filepath.Abs(out); aerr == nil {
+		cout.Printf("<gray>open:</> <cyan>file://%s</>\n", abs)
+	}
+	return nil
+}
+
+// Gather reads the database into what the page shows: every PR in the period, and with a provider checkout and checks asked for,
+// the close checks' candidates. prawn mcp answers from the same.
+func Gather(f *cli.FlagData, d *db.DB, since, now time.Time, srcDir string, checks bool) (*explore.Data, error) {
+	var err error
 	in := explore.Input{}
 	if in.PRs, err = d.PRsSince(since); err != nil {
-		return err
+		return nil, err
 	}
 	if in.Events, err = d.AllEvents(); err != nil {
-		return err
+		return nil, err
 	}
 	if in.Commits, err = d.AllCommits(); err != nil {
-		return err
+		return nil, err
 	}
 	if in.Verdicts, err = d.AllVerdicts(); err != nil {
-		return err
+		return nil, err
 	}
 	if in.Closes, err = d.AllCloses(); err != nil {
-		return err
+		return nil, err
 	}
 	if in.Diffs, err = d.AllDiffs(); err != nil {
-		return err
+		return nil, err
 	}
 	if in.CI, err = d.AllCI(); err != nil {
-		return err
+		return nil, err
 	}
 	if in.Tests, err = d.AllTCBuilds(); err != nil {
-		return err
+		return nil, err
 	}
 	if in.TestCmds, err = d.TestComments(); err != nil {
-		return err
+		return nil, err
 	}
 	withEvents := 0
 	for _, p := range in.PRs {
@@ -178,7 +235,7 @@ func build(f *cli.FlagData, sync int) error {
 	if len(cfg.Maintainers) == 0 {
 		cout.Printf("  <gray>no PRAWN_GROUP_%s set — maintainers are whoever github marks member/owner/collaborator</>\n", strings.ToUpper(cfg.MaintainerGroup))
 		if cfg.Maintainers, err = d.MaintainerLogins(); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if len(groups) > 0 {
@@ -192,44 +249,23 @@ func build(f *cli.FlagData, sync int) error {
 	data := explore.Build(in, cfg)
 	data.Repo = f.GH.Repo
 	data.Since = since.Format("2006-01-02")
-	data.ViewFrom = viewFrom(f.Cmd.ViewFrom, since, now)
 	data.Version = version.Version
 	if t, serr := cli.LastSync(d); serr == nil && !t.IsZero() {
 		data.Synced = t.Unix()
 	}
-	data.NoSync = f.NoAutoFetch
 
-	// the page goes up without the checkout rather than not at all: its markers and checks tab need it, nothing
-	// else. The build a server starts with does not clone (minutes, before anyone can open the page); the
-	// sync that follows it does
-	srcDir := f.Cmd.SrcDir
-	if _, err := os.Stat(filepath.Join(srcDir, ".git")); srcDir != "" && err != nil && sync == syncNever {
-		cout.Printf("  <gray>no provider checkout at %s yet: the sync after this clones it</>\n", srcDir)
-		srcDir = ""
-	} else if err := f.EnsureSrcDir(); err != nil {
-		cout.Printf("  <fg=208>provider checkout skipped: %v</>\n", err)
-		srcDir = ""
-	}
-	if srcDir != "" {
-		if data.Releases, err = releases(srcDir, since); err != nil {
-			cout.Printf("  <fg=208>release markers skipped: %v</>\n", err)
-		} else {
-			cout.Printf("  <yellow>%d</><gray> release tags since %s for the markers</>\n", len(data.Releases), data.Since)
-		}
-	}
-
-	switch {
-	case !f.Cmd.Explore.Checks:
-		data.ChecksNote = "the checks were not run (--checks=false)"
-	case srcDir == "" && f.Cmd.SrcDir != "":
-		data.ChecksNote = "the provider checkout is not ready yet: the checks run on the next build once it is"
-	case srcDir == "":
-		data.ChecksNote = "the checks need a provider checkout: rerun with --src-dir or PRAWN_SRC_DIR set"
-	default:
+	if checks {
 		cout.Printf("running the close checks for the checks tab...\n")
 		o := cli.FlagsReport{WithAI: f.Cmd.Report.WithAI, Limit: f.Cmd.Report.Limit}
+		// the checks read the checkout they are handed, and none when it is not there yet: duplicate, stale and most of resolved need none,
+		// and cloning one is the sync's job, not the build's
+		cf := *f
+		cf.Cmd.SrcDir = srcDir
+		if srcDir == "" {
+			data.ChecksNote = "the deprecated check and resolved's landed class need a provider checkout: set --src-dir or PRAWN_SRC_DIR"
+		}
 		// a check that fails costs the checks tab, not the page: the rest of it is built and served either way
-		sections, serr := closecmd.NewFlags(f).ReportSections(d, o, now)
+		sections, serr := closecmd.NewFlags(&cf).ReportSections(d, o, now)
 		if serr != nil {
 			cout.Printf("  <fg=208>the checks failed, so the checks tab is empty: %v</>\n", serr)
 			data.ChecksNote = "the checks failed when this page was built: " + serr.Error()
@@ -238,24 +274,7 @@ func build(f *cli.FlagData, sync int) error {
 			cout.Printf("  <yellow>%d</><gray> close candidates across </><yellow>%d</><gray> checks</>\n", len(data.Checks), len(sections))
 		}
 	}
-
-	out := f.Cmd.Explore.Out
-	if err := os.MkdirAll(filepath.Dir(out), 0o750); err != nil {
-		return fmt.Errorf("creating %s: %w", filepath.Dir(out), err)
-	}
-	if err := write(out, data); err != nil {
-		return err
-	}
-	st, _ := os.Stat(out)
-	size := ""
-	if st != nil {
-		size = fmt.Sprintf(" (%.1f MB)", float64(st.Size())/(1<<20))
-	}
-	cout.Printf("\nwrote <cyan>%s</>%s — <yellow>%d</> PRs since %s\n", out, size, len(data.PRs), data.Since)
-	if abs, aerr := filepath.Abs(out); aerr == nil {
-		cout.Printf("<gray>open:</> <cyan>file://%s</>\n", abs)
-	}
-	return nil
+	return data, nil
 }
 
 // viewFrom is the period the page opens on: the flag when set, else January

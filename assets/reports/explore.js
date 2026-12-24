@@ -1703,7 +1703,7 @@ function renderChecks(view) {
   const heads = checkHeads();
   const byCheck = new Map();
   for (const c of checkCandidates()) { if (!inM.has(c.n)) continue; if (!byCheck.has(c.check)) byCheck.set(c.check, []); byCheck.get(c.check).push(c); }
-  view.innerHTML = `<p class="note">every close candidate the checks saw when this page was generated, restricted to the filter · click a check to fold it · regenerate with <code>prawn explore</code>${D.checks && D.checks.length ? '' : ` · ${esc(D.checksNote || 'the close checks found nothing')}`}</p>
+  view.innerHTML = `<p class="note">every close candidate the checks saw when this page was generated, restricted to the filter · click a check to fold it · regenerate with <code>prawn explore</code>${D.checksNote ? ` · ${esc(D.checksNote)}` : D.checks && D.checks.length ? '' : ' · the close checks found nothing'}</p>
     <div class="checks">${[...byCheck.entries()].map(([name, items]) => { const h = heads.get(name) || {}, shut = folded.has(name); return `<section class="check${shut ? ' shut' : ''}">
       <h2 data-check="${esc(name)}" title="${shut ? 'unfold' : 'fold'}"><span class="caret">${shut ? '▸' : '▾'}</span><span class="n">${name === WAITING_CHECK ? '' : 'close '}${esc(name)}</span> <span class="count">— ${fmtNum(items.length)} candidate${items.length === 1 ? '' : 's'}${h.total && h.total !== items.length ? ` of ${fmtNum(h.total)}` : ''}</span></h2>
       ${shut ? '' : `${h.q ? `<p class="q">${esc(h.q)}</p>` : ''}

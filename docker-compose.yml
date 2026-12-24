@@ -20,3 +20,21 @@ services:
       - ./data:/data
       # a provider checkout gives the release markers and the checks tab: set PRAWN_SRC_DIR=/data/src in .prawn
       # and prawn clones the repo there on first use, or mount one you keep yourself and point it at that
+
+  # prawn mcp for the maintainers group, who sign in with github: started with `docker compose --profile mcp up -d`
+  # once PRAWN_MCP_URL, PRAWN_MCP_GITHUB_CLIENT_ID, PRAWN_MCP_GITHUB_CLIENT_SECRET and PRAWN_MCP_SECRET are in .prawn.
+  # route the url to it without a login proxy in front: it does its own sign-in
+  prawn-mcp:
+    image: ghcr.io/katbyte/prawn:latest
+    container_name: prawn-mcp
+    profiles: ["mcp"]
+    restart: unless-stopped
+    # --enable-write lets people's AIs record verdicts on close candidates, which the page shows; prawn writes nothing to github
+    command: ["prawn", "mcp", "--listen", "8766", "--enable-write"]
+    ports:
+      - "8766:8766"
+    env_file: .prawn
+    environment:
+      - "TZ=America/Vancouver"
+    volumes:
+      - ./data:/data
