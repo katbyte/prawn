@@ -60,7 +60,7 @@ func NewClient(token string) *Client {
 			clog.Log.Warnf("ignoring unparsable PRAWN_GH_THROTTLE %q", v)
 		}
 	}
-	return &Client{token: token, httpClient: httpc.New(httpc.Options{Name: "GraphQL", Log: clog.Log}).Client, throttleGap: gap}
+	return &Client{token: token, httpClient: newHTTPClient("GraphQL"), throttleGap: gap}
 }
 
 // repoVars builds the standard owner/name(/cursor) variable map.

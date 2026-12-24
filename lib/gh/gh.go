@@ -28,7 +28,15 @@ type Repo struct {
 
 func NewRepo(owner, name, token string) Repo {
 	clog.Log.Debugf("new gh: %s/%s (%s)", owner, name, maskToken(token))
-	return Repo{Owner: owner, Name: name, token: token, httpClient: httpc.New(httpc.Options{Name: "GitHub", Log: clog.Log}).Client}
+	return Repo{Owner: owner, Name: name, token: token, httpClient: newHTTPClient("GitHub")}
+}
+
+// newHTTPClient is the client both of GitHub's APIs are read and written through. GitHub answers a heavy query with a 500 or 502 that usually works
+// the next time, so every 5xx and every request that got no answer goes again, when it is safe to: as prawn always has.
+func newHTTPClient(name string) *http.Client {
+	retry := httpc.Retry{Status: func(code int) bool { return code >= http.StatusInternalServerError }, Error: func(error) bool { return true }}
+
+	return httpc.New(httpc.Options{Name: name, Log: clog.Log, Retry: retry}).Client
 }
 
 func maskToken(t string) string {
