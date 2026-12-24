@@ -1993,6 +1993,8 @@ function boot() {
       });
     }).catch(() => {}); // an older prawn: no button
   }
+  // the header and filter bar stay at the top: what sticks or scrolls to below them needs their height, which changes as the filter bar wraps
+  const top = $('#top'); new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', `${top.offsetHeight}px`)).observe(top);
   window.addEventListener('hashchange', () => { readHash(); update(true); });
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.tab === 'trends' || S.tab === 'services' || (S.tab === 'person' && S.pv === 'trends')) update(); }, 150); });
 }

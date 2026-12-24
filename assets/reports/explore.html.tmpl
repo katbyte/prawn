@@ -107,8 +107,14 @@ dialog#openbox { width: min(460px, calc(100vw - 44px)); }
 .theme .prawn { left: 4px; font-size: 16px; transition: transform .25s ease; }
 :root[data-theme="dark"] .theme .prawn { transform: translate(28px, -50%); }
 
+/* the header and the filter bar stay put while the tab below them scrolls; --top-h is their height, set by the script, for what sits
+   below them. A narrow screen has no room to spare, so there they scroll away */
+#top { position: sticky; top: 0; z-index: 12; background: var(--page); padding-bottom: 10px; }
+html { scroll-padding-top: var(--top-h, 0px); }
+@media (max-width: 900px) { #top { position: static; } html { --top-h: 0px !important; } }
+
 /* the filter bar: one row of controls above the tabs, every tab a view of what it matches */
-#filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; padding: 10px 12px; margin-bottom: 10px;
+#filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; padding: 10px 12px; margin: 12px 22px 0;
            background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
 #filters label, #filters .fl { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); font-weight: 600; }
 #filters input { font: inherit; font-size: 12px; color: var(--ink); background: var(--page); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 7px; }
@@ -144,7 +150,7 @@ dialog#openbox { width: min(460px, calc(100vw - 44px)); }
 .help code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 0 3px; font-size: 10.5px; }
 .help summary { cursor: pointer; display: inline; color: var(--s1); }
 .help details { display: inline; }
-main { padding: 12px 22px 60px; min-width: 0; }
+main { padding: 0 22px 60px; min-width: 0; }
 /* a tab's stat tiles sit above its controls, though the tab draws them into the view below: the view's
    children join main's column and are placed by order */
 main { display: flex; flex-direction: column; }
@@ -158,7 +164,7 @@ main { display: flex; flex-direction: column; }
 .splitter { cursor: col-resize; background: transparent; border-left: 1px solid var(--border); align-self: stretch; }
 .splitter:hover { background: var(--wash); }
 body.resizing { cursor: col-resize; user-select: none; }
-aside { min-width: 0; overflow-x: hidden; padding: 0 12px 20px 0; overflow-y: auto; max-height: calc(100vh - 60px); position: sticky; top: 8px; }
+aside { min-width: 0; overflow-x: hidden; padding: 0 12px 20px 0; overflow-y: auto; max-height: calc(100vh - var(--top-h, 0px) - 16px); position: sticky; top: calc(var(--top-h, 0px) + 8px); }
 aside input[type=search] { width: 100%; padding: 6px 8px; border: 1px solid var(--axis); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; margin-bottom: 8px; }
 aside .actions { display: flex; gap: 8px; margin-bottom: 4px; }
 aside details { margin: 0; }
@@ -288,7 +294,7 @@ svg .sel { fill: var(--s1); opacity: .14; pointer-events: none; }
 .legend i.box { height: 10px; width: 10px; }
 .legend b { font-variant-numeric: tabular-nums; }
 .legend .delta { font-size: 11px; }
-#tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,.14); border-radius: 8px; padding: 8px 10px; font-size: 12px; z-index: 10; display: none; max-width: 420px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,.14); border-radius: 8px; padding: 8px 10px; font-size: 12px; z-index: 25; display: none; max-width: 420px; }
 #tip b { display: block; font-weight: 600; margin-bottom: 4px; }
 #tip .row { display: flex; justify-content: space-between; gap: 14px; white-space: nowrap; }
 #tip .row span:last-child { font-variant-numeric: tabular-nums; }
@@ -434,6 +440,7 @@ dialog#samebox[open] { display: flex; }
 </style>
 </head>
 <body>
+<div id="top">
 <header>
   <h1><a class="home" href="https://github.com/katbyte/prawn" target="_blank" rel="noopener" title="prawn on github">🦐 prawn</a> <span>·</span> <select id="tabSel" title="the tab"></select> <span>· {{ .Repo }}</span></h1>
   <span class="sub" id="subtitle">{{ .Count }} PRs open at some point since {{ .Since }}</span>
@@ -454,6 +461,8 @@ dialog#samebox[open] { display: flex; }
     </button>
   </div>
 </header>
+<div id="filters"></div>
+</div>
 <div id="viewbox" hidden><input id="viewName" placeholder="view name" autocomplete="off"><button class="plain" id="viewOk" title="keep it in this browser's list">save</button><button class="plain" id="viewFile" title="keep it, and download it as a file to share or upload elsewhere">save to file</button><button class="plain" id="viewCancel">cancel</button></div>
 <dialog id="openbox">
   <h2><span id="op-msg"></span><span class="desc" id="op-desc"></span></h2>
@@ -496,7 +505,6 @@ dialog#samebox[open] { display: flex; }
   <div class="hint">the prompt describes the page's url grammar and every metric; give the answer back with <b>paste answer</b> (or upload a saved json)</div>
 </div>
 <main>
-  <div id="filters"></div>
   <div class="help" id="qhelp"></div>
   <div class="controls" id="controls"></div>
   <div id="view"></div>
