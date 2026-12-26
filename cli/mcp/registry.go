@@ -104,7 +104,7 @@ func (o Options) check() error {
 }
 
 func (o Options) selection() mcpregistry.Selection {
-	return mcpregistry.Selection{ReadOnly: !o.EnableWrite, Toolsets: o.Toolsets, Allow: o.Allow, Deny: o.Deny, Ask: o.Ask}
+	return mcpregistry.Selection{EnableWrite: o.EnableWrite, Toolsets: o.Toolsets, Allow: o.Allow, Deny: o.Deny, Ask: o.Ask}
 }
 
 // RegisterAll adds the tools the options pick to the server, and the prompts, and returns the tools' names. A set or pattern that names no tool is
